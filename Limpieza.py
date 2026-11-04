@@ -207,30 +207,54 @@ if df_tender_list and df_awards_list and df_suppliers_list:
     plt.close()
     print(f"Gráfico guardado exitosamente como '{output_image}' en tu directorio.")
 
+# ==========================================
+    # FASE 4: EXPORTACIÓN DE RESULTADOS Y RAZONES
     # ==========================================
-    # FASE 4: EXPORTACIÓN DE RESULTADOS
-    # ==========================================
-    print("\n--- FASE 4: Exportando resultados detallados ---")
+    print("\n--- FASE 4: Exportando resultados detallados con justificación ---")
     
     reverse_mapping = {v: k for k, v in node_mapping.items()}
     resultados_anomalias = []
     
-    # Recorrer todos los índices detectados como anomalía (-1)
+    # 1. Calcular percentiles 95 del mercado general para establecer umbrales de comparación
+    todos_in_deg = [node_features[n]['in_degree'] for n in G.nodes()]
+    todos_out_deg = [node_features[n]['out_degree'] for n in G.nodes()]
+    todos_montos = [node_features[n]['total_amount'] for n in G.nodes()]
+    
+    p95_in = np.percentile(todos_in_deg, 95)
+    p95_out = np.percentile(todos_out_deg, 95)
+    p95_monto = np.percentile(todos_montos, 95)
+    
+    # 2. Recorrer todos los índices detectados como anomalía (-1)
     for idx in nodos_anomalos_indices:
         id_actor = reverse_mapping[idx]
         tipo = G.nodes[id_actor]['tipo']
         
-        # Extraer las variables originales calculadas en la Fase 3.1
         in_deg = node_features[id_actor]['in_degree']
         out_deg = node_features[id_actor]['out_degree']
         monto_total = node_features[id_actor]['total_amount']
         
+        # 3. Lógica para determinar y redactar la razón de la anomalía
+        razones = []
+        if tipo == 'supplier' and out_deg > p95_out:
+            razones.append("Concentración atípica de adjudicaciones ganadas (Riesgo de monopolio o rotación)")
+        if tipo == 'buyer' and in_deg > p95_in:
+            razones.append("Alta concentración relacional de compras (Riesgo de clientelismo)")
+        if monto_total > p95_monto:
+            razones.append("Volumen económico transaccionado excepcionalmente alto frente a la media")
+            
+        # Si no supera los umbrales simples, la anomalía radica en la estructura profunda de la red (GAE)
+        if not razones:
+            razones.append("Anomalía topológica estructural (Patrón de conexiones atípico en el grafo)")
+            
+        razon_final = " | ".join(razones)
+        
         resultados_anomalias.append({
             'ID_Entidad': id_actor,
             'Tipo_Actor': tipo.upper(),
-            'Contratos_Recibidos_Como_Comprador (In-Degree)': in_deg,
-            'Contratos_Ganados_Como_Proveedor (Out-Degree)': out_deg,
-            'Monto_Total_Transaccionado (USD)': round(monto_total, 2)
+            'Contratos_Recibidos_Como_Comprador': in_deg,
+            'Contratos_Ganados_Como_Proveedor': out_deg,
+            'Monto_Total_Transaccionado (USD)': round(monto_total, 2),
+            'Razon_Principal_Anomalia': razon_final
         })
 
     # Convertir a DataFrame y exportar a CSV
@@ -238,7 +262,4 @@ if df_tender_list and df_awards_list and df_suppliers_list:
     archivo_salida = 'resultados_anomalias_sie.csv'
     df_resultados.to_csv(archivo_salida, index=False, encoding='utf-8-sig')
     
-    print(f"¡Éxito! Se ha guardado el archivo '{archivo_salida}' con el detalle de las {len(nodos_anomalos_indices)} entidades atípicas.")
-
-else:
-    print("\nFaltan archivos CSV en el directorio para procesar la serie temporal.")
+    print(f"¡Éxito! Se ha guardado el archivo '{archivo_salida}' con el detalle y las razones interpretadas.")
