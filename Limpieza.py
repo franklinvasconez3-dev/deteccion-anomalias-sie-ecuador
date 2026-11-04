@@ -207,5 +207,38 @@ if df_tender_list and df_awards_list and df_suppliers_list:
     plt.close()
     print(f"Gráfico guardado exitosamente como '{output_image}' en tu directorio.")
 
+    # ==========================================
+    # FASE 4: EXPORTACIÓN DE RESULTADOS
+    # ==========================================
+    print("\n--- FASE 4: Exportando resultados detallados ---")
+    
+    reverse_mapping = {v: k for k, v in node_mapping.items()}
+    resultados_anomalias = []
+    
+    # Recorrer todos los índices detectados como anomalía (-1)
+    for idx in nodos_anomalos_indices:
+        id_actor = reverse_mapping[idx]
+        tipo = G.nodes[id_actor]['tipo']
+        
+        # Extraer las variables originales calculadas en la Fase 3.1
+        in_deg = node_features[id_actor]['in_degree']
+        out_deg = node_features[id_actor]['out_degree']
+        monto_total = node_features[id_actor]['total_amount']
+        
+        resultados_anomalias.append({
+            'ID_Entidad': id_actor,
+            'Tipo_Actor': tipo.upper(),
+            'Contratos_Recibidos_Como_Comprador (In-Degree)': in_deg,
+            'Contratos_Ganados_Como_Proveedor (Out-Degree)': out_deg,
+            'Monto_Total_Transaccionado (USD)': round(monto_total, 2)
+        })
+
+    # Convertir a DataFrame y exportar a CSV
+    df_resultados = pd.DataFrame(resultados_anomalias)
+    archivo_salida = 'resultados_anomalias_sie.csv'
+    df_resultados.to_csv(archivo_salida, index=False, encoding='utf-8-sig')
+    
+    print(f"¡Éxito! Se ha guardado el archivo '{archivo_salida}' con el detalle de las {len(nodos_anomalos_indices)} entidades atípicas.")
+
 else:
     print("\nFaltan archivos CSV en el directorio para procesar la serie temporal.")
